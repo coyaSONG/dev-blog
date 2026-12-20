@@ -1,0 +1,40 @@
+---
+title: "Gemini Decision 2: 생성 대신 확률로 에이전트의 경로를 고르다"
+date: "2026-12-15"
+description: "Google이 멀티모달 입력에 대한 분류·채점 모델 Gemini Decision 2를 공개했다. 공유 입력 처리와 확률 출력이 에이전트 라우팅 설계에 주는 의미를 분석한다."
+source: "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/"
+category: "AI"
+tags: ["Google DeepMind", "AI Agent", "Evaluation"]
+format: "brief"
+author:
+  name: "coyaSONG"
+---
+
+> **한 문장 요약**: Gemini Decision 2는 답변 생성과 반복적인 분류·채점을 분리할 수 있는 판단 전용 모델이다.
+
+## 무엇이 발표됐나
+
+Google은 12월 15일 Gemini Decision 2를 공개했다. 발표 당시 Google AI Studio에서 사용할 수 있었고, 기업용 Google Cloud 경로는 공개 프리뷰였다. 텍스트·이미지·오디오·영상·PDF를 받아 정해진 질문에 확률을 반환한다. 자유로운 문장 생성이 필요한 모델을 대체하기보다, 검색 결과 선별과 도구 선택처럼 출력 범위가 정해진 작업을 맡는다.
+
+## 공유 입력을 한 번 읽고 여러 질문을 채점한다
+
+[Decisions API 문서](https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions)는 상태 없는 단일 패스 인터페이스를 설명한다. 입력을 읽는 prefill 단계에서 공유 자료에 대한 최대 1,000개 질문을 평가하고, 자동회귀 방식의 출력 토큰 생성은 하지 않는다. 긴 문서 하나에 여러 판정 기준을 적용할 때 같은 자료를 질문마다 다시 보내는 호출 구조를 줄일 수 있다.
+
+질문 유형은 이진 판정인 `noul`, 선택지 분류인 `choice`, 순서가 있는 기준표 채점인 `score`다. 특히 `score`는 등급 인덱스의 기댓값을 반환한다. 양극단에 확률이 몰린 결과와 중간 등급에 집중된 결과가 같은 평균을 가질 수 있으므로, 점수 하나로 승인 여부를 결정하면 정보를 잃는다. `confidence`의 정의도 유형마다 달라 동일한 임계값을 모든 질문에 복사하기 어렵다.
+
+## 개발자에게 중요한 실행 경계
+
+내 판단으로는 [Gemini Flash 계열의 모델 선택](/posts/2026-07-gemini-3-6-flash) 앞에 저비용 판단 계층을 둘 만하다. 예를 들어 지원 요청을 분류한 뒤 간단한 문의는 빠른 모델로, 불확실한 문의는 더 강한 모델이나 사람에게 보낼 수 있다. 이때 분류기가 제안한 도구와 실행 권한은 분리해야 한다. [MCP의 도구 연결](/posts/2024-11-model-context-protocol)이 있어도 모델의 높은 확률이 쓰기 권한을 부여하는 근거는 아니다.
+
+발표 가격은 입력 100만 토큰당 0.10달러이며 출력 토큰 요금은 없다. 다만 공유 자료뿐 아니라 질문 텍스트도 입력 과금에 포함된다. 질문을 많이 묶으면 무조건 무료로 판정량이 늘어나는 것으로 계산해서는 안 된다. 비용 비교는 생성형 판정기의 재시도와 파싱 실패까지 포함한 요청당 총비용으로 해야 한다.
+
+## 한계와 검증 포인트
+
+Google이 보고한 API 지연 120~170ms는 우리 서비스의 긴 PDF나 영상에서 보장되는 수치가 아니다. 입력 길이·동시 요청 수별 지연과 비용을 따로 측정해야 한다. 공식 문서는 Cloud 프리뷰 기간에 데이터 상주 보장을 제공하지 않는다고 명시하므로, 지역 보관 조건이 있는 자료의 적용 범위를 먼저 확인할 필요가 있다.
+
+평가에서는 실제 업무 표본을 사람이 라벨링하고 오탐·누락 비용에 맞춰 임계값을 정하는 편이 좋다. 범위 밖 요청을 강제로 기존 선택지에 넣지 않도록 보류 경로도 둔다. 모델이 내놓는 확률의 보정 품질은 한국어, 희귀 유형, 입력 변화에서 다시 확인해야 한다. 이 글은 AI로 공식 자료를 조사·구조화했으며 API와 벤치마크를 직접 실행하지 않았다.
+
+## 공식 1차 출처
+
+- [Gemini Decision 2 공식 발표](https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-decision-2/) — Google, 2026-12-15
+- [Decisions API 기술 문서](https://docs.cloud.google.com/gemini/platform/models/capabilities/decisions) — 처리 구조, 응답 의미와 프리뷰 조건
