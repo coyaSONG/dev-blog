@@ -7,7 +7,6 @@ const config: NextConfig = {
   turbopack: {},
   experimental: {
     inlineCss: true,
-    viewTransition: true
   },
 
   // Production optimizations
