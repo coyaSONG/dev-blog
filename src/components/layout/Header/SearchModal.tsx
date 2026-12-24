@@ -70,13 +70,17 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
     }
   }, [isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const handleClose = useCallback(() => {
+    setSearchQuery('')
+    onClose()
+  }, [onClose])
+
   // Focus management when modal opens
   useEffect(() => {
     if (isOpen) {
       const previouslyFocused = document.activeElement as HTMLElement
 
       searchInputRef.current?.focus()
-      setSearchQuery('')
 
       document.body.style.overflow = 'hidden'
 
@@ -98,7 +102,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
     (e: React.KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
-        onClose()
+        handleClose()
         return
       }
 
@@ -134,23 +138,23 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
         firstResultRef.current?.focus()
       }
     },
-    [onClose, searchResults.length]
+    [handleClose, searchResults.length]
   )
 
   // Handle backdrop click
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
       if (e.target === e.currentTarget) {
-        onClose()
+        handleClose()
       }
     },
-    [onClose]
+    [handleClose]
   )
 
   // Handle result click
   const handleResultClick = useCallback(() => {
-    onClose()
-  }, [onClose])
+    handleClose()
+  }, [handleClose])
 
   const handleRetry = useCallback(() => {
     setIndexStatus('idle')
@@ -192,7 +196,7 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
             </h2>
             <Button
               ref={closeButtonRef}
-              onClick={onClose}
+              onClick={handleClose}
               variant="ghost"
               aria-label="검색창 닫기"
               className="p-2"
