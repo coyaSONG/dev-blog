@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { Post } from '@/types/post'
 import {
   sortPostsByDate,
@@ -21,7 +22,6 @@ const mockPosts: Post[] = [
     url: '/posts/react-best-practices',
     readingTime: 5,
     body: {
-      code: '',
       raw: 'This is a post about React best practices and hooks',
     },
     _raw: {
@@ -43,7 +43,6 @@ const mockPosts: Post[] = [
     url: '/posts/typescript-advanced',
     readingTime: 8,
     body: {
-      code: '',
       raw: 'Advanced TypeScript types and generics',
     },
     _raw: {
@@ -65,7 +64,6 @@ const mockPosts: Post[] = [
     url: '/posts/nodejs-performance',
     readingTime: 6,
     body: {
-      code: '',
       raw: 'Performance optimization tips for Node.js',
     },
     _raw: {

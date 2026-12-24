@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { extractHeadings } from '../toc'
 
 describe('extractHeadings', () => {

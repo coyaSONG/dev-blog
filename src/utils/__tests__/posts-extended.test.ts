@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest'
 import { Post } from '@/types/post'
 import { getRelatedPosts } from '../posts'
 
@@ -14,7 +15,6 @@ const mockPosts: Post[] = [
     url: '/posts/react-hooks-guide',
     readingTime: 5,
     body: {
-      code: '',
       raw: 'React hooks guide content',
     },
     _raw: {
@@ -36,7 +36,6 @@ const mockPosts: Post[] = [
     url: '/posts/react-state-management',
     readingTime: 8,
     body: {
-      code: '',
       raw: 'State management content',
     },
     _raw: {
@@ -58,7 +57,6 @@ const mockPosts: Post[] = [
     url: '/posts/typescript-basics',
     readingTime: 6,
     body: {
-      code: '',
       raw: 'TypeScript basics content',
     },
     _raw: {
@@ -80,7 +78,6 @@ const mockPosts: Post[] = [
     url: '/posts/nodejs-performance',
     readingTime: 7,
     body: {
-      code: '',
       raw: 'Node.js performance content',
     },
     _raw: {
