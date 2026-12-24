@@ -26,8 +26,8 @@ export function useViewCount(
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // If we have initial views and don't need to increment, skip fetch
-    if (initialViews !== undefined && !increment) {
+    // Skip fetch when slug is missing or we already have initial views without incrementing
+    if (!slug || (initialViews !== undefined && !increment)) {
       return;
     }
 
@@ -90,17 +90,16 @@ export function useViewCount(
       }
     }
 
-    if (slug) {
-      fetchAndIncrementViews();
-    } else {
-      setIsLoading(false);
-      setError('Slug is required');
-    }
+    fetchAndIncrementViews();
 
     return () => {
       isMounted = false;
     };
   }, [slug, increment, initialViews]);
+
+  if (!slug) {
+    return { views, isLoading: false, error: 'Slug is required' };
+  }
 
   return { views, isLoading, error };
 }
