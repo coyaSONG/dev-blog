@@ -1,126 +1,137 @@
 'use client'
 
-import { Menu, X, Search } from 'lucide-react'
-import { useState, useMemo, useCallback } from 'react'
+import { ArrowUpRight, Menu, Search, X } from 'lucide-react'
+import { useState, useCallback, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
+import NextLink from 'next/link'
 import ThemeToggle from '@/components/common/ThemeToggle'
 import MobileMenu from './MobileMenu'
 import SearchModal from './SearchModal'
 import { NAV_ITEMS } from '@/constants/layout'
-import { useScrollProgress } from '@/hooks/useScrollProgress'
-import { useBoop } from '@/hooks/useBoop'
 import { Button } from '@/components/common/Button'
 import { Link } from '@/components/common/Link'
 
 export default function Header() {
+  const pathname = usePathname()
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const [isSearchOpen, setIsSearchOpen] = useState(false)
-  const scrollProgress = useScrollProgress()
-
-  // Boop animation for search icon
-  const { style: searchBoopStyle, trigger: triggerSearchBoop } = useBoop({
-    y: -2,
-    scale: 1.1,
-    timing: 150,
-  })
-
-  // Boop animation for mobile menu icon
-  const { style: menuBoopStyle, trigger: triggerMenuBoop } = useBoop({
-    rotation: 20,
-    timing: 150,
-  })
 
   const handleSearchOpen = useCallback(() => {
     setIsSearchOpen(true)
-  }, [])
-
-  const handleMenuToggle = useCallback(() => {
-    setIsMenuOpen(prev => !prev)
+    setIsMenuOpen(false)
   }, [])
 
   const handleSearchClose = useCallback(() => {
     setIsSearchOpen(false)
   }, [])
 
-  const memoizedMobileMenu = useMemo(() => (
-    <MobileMenu
-      isOpen={isMenuOpen}
-    />
-  ), [isMenuOpen])
+  const handleMenuToggle = useCallback(() => {
+    setIsMenuOpen((prev) => !prev)
+  }, [])
+
+  const handleMenuClose = useCallback(() => {
+    setIsMenuOpen(false)
+  }, [])
+
+  // Global Cmd/Ctrl+K shortcut for quick archive search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setIsSearchOpen((prev) => !prev)
+        setIsMenuOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const isRouteActive = (path: string, external?: boolean) => {
+    if (external) return false
+    if (path === '/') return pathname === '/'
+    return pathname === path || pathname.startsWith(`${path}/`)
+  }
 
   return (
     <>
-      <div className="fixed top-0 left-0 w-full h-1 z-50">
-        <div
-          className="h-full bg-gradient-to-r from-brand-primary to-brand-primary-light transition-all duration-150"
-          role="progressbar"
-          aria-label="페이지 읽기 진행률"
-          aria-valuenow={Math.round(scrollProgress)}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          style={{ width: `${scrollProgress}%` }}
-        />
-      </div>
+      <header className="sticky top-0 z-40 h-header border-b border-border-subtle bg-surface-base/85 backdrop-blur-md">
+        <div className="editorial-container flex h-full items-center justify-between gap-4">
+          {/* Typographic Editorial Wordmark */}
+          <NextLink
+            href="/"
+            onClick={handleMenuClose}
+            className="group inline-flex items-baseline gap-1.5 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
+          >
+            <span className="font-serif text-[1.35rem] font-semibold tracking-[-0.025em] text-ink-primary transition-colors group-hover:text-accent">
+              coyaSONG
+            </span>
+            <span
+              className="inline-block h-1.5 w-1.5 rounded-full bg-accent"
+              aria-hidden="true"
+            />
+          </NextLink>
 
-      <header className="sticky top-0 z-40 border-b backdrop-blur-md bg-white/80 dark:bg-gray-900/80 dark:border-gray-800 border-gray-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center h-16">
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 bg-gradient-to-br from-brand-primary to-brand-primary-light rounded-xl flex items-center justify-center shadow-md">
-                <span className="text-white font-bold text-lg">C</span>
-              </div>
-              <Link href="/" className="text-xl font-bold bg-gradient-to-r from-brand-primary to-brand-primary-light bg-clip-text text-transparent hover:scale-105 transition-transform">
-                coyaSONG
-              </Link>
-            </div>
-
-            <div className="flex items-center space-x-4">
-              {/* Desktop Navigation */}
-              <nav className="hidden md:flex items-center space-x-8">
-                {NAV_ITEMS.map((item) => (
-                  <Link
-                    key={item.path}
-                    href={item.path}
-                    external={item.external}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
-
-              {/* Search - visible on all screens */}
-              <div className="flex items-center space-x-1">
-                <Button
-                  onClick={handleSearchOpen}
-                  variant="ghost"
-                  aria-label="Search posts"
-                  onMouseEnter={triggerSearchBoop}
-                  className="p-2 flex items-center justify-center"
+          {/* Desktop Navigation + Controls */}
+          <div className="flex items-center gap-6">
+            <nav
+              className="hidden md:flex items-center gap-6"
+              aria-label="주 메뉴"
+            >
+              {NAV_ITEMS.map((item) => (
+                <Link
+                  key={item.path}
+                  href={item.path}
+                  external={item.external}
+                  active={isRouteActive(item.path, item.external)}
                 >
-                  <span style={searchBoopStyle} className="inline-flex items-center justify-center">
-                    <Search size={20} />
-                  </span>
-                </Button>
-                <ThemeToggle />
-              </div>
+                  <span>{item.label}</span>
+                  {item.external && (
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 text-ink-muted transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink-primary"
+                      aria-hidden="true"
+                    />
+                  )}
+                </Link>
+              ))}
+            </nav>
 
-              {/* Mobile Menu Button */}
+            <div className="flex items-center gap-1.5">
+              {/* Quiet Command Search Trigger */}
+              <button
+                type="button"
+                onClick={handleSearchOpen}
+                aria-label="포스트 검색 (⌘K)"
+                className="inline-flex h-9 items-center gap-2 rounded-md border border-border-subtle bg-surface-elevated/80 px-2.5 text-xs text-ink-secondary transition-colors duration-150 hover:border-border-strong hover:bg-surface-subtle hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline text-ink-muted">검색</span>
+                <kbd className="hidden sm:inline-flex items-center font-mono text-[10px] text-ink-muted">
+                  ⌘K
+                </kbd>
+              </button>
+
+              <ThemeToggle />
+
+              {/* Mobile Menu Toggle */}
               <Button
                 onClick={handleMenuToggle}
                 variant="ghost"
-                className="md:hidden p-2 flex items-center justify-center"
-                aria-label="Toggle menu"
+                size="icon"
+                className="md:hidden text-ink-secondary hover:text-ink-primary"
+                aria-label={isMenuOpen ? '메뉴 닫기' : '메뉴 열기'}
                 aria-expanded={isMenuOpen}
-                onMouseEnter={triggerMenuBoop}
               >
-                <span style={menuBoopStyle} className="inline-flex items-center justify-center">
-                  {isMenuOpen ? <X size={20} /> : <Menu size={20} />}
-                </span>
+                {isMenuOpen ? (
+                  <X className="h-5 w-5" aria-hidden="true" />
+                ) : (
+                  <Menu className="h-5 w-5" aria-hidden="true" />
+                )}
               </Button>
             </div>
           </div>
         </div>
 
-        {memoizedMobileMenu}
+        <MobileMenu isOpen={isMenuOpen} onClose={handleMenuClose} />
       </header>
 
       <SearchModal isOpen={isSearchOpen} onClose={handleSearchClose} />

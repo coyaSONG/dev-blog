@@ -1,56 +1,92 @@
 import Link from 'next/link'
+import { ArrowUpRight } from 'lucide-react'
+import { siteConfig } from '@/config/site'
+
+const INDEX_LINKS = [
+  { label: 'Home', href: '/' },
+  { label: 'Posts', href: '/posts' },
+  { label: 'AI Timeline', href: '/ai-news' },
+  { label: 'Portfolio', href: '/portfolio' },
+  { label: 'About', href: '/about' },
+] as const
 
 export default function Footer() {
+  const year = new Date().getFullYear()
+
   return (
-    <footer className="border-t dark:border-gray-800 border-gray-200 mt-12">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <h3 className="font-bold mb-4">coyaSONG</h3>
-            <p className="text-sm text-gray-600 dark:text-gray-300">
-              프론트엔드 개발 지식과 경험을 공유합니다.
+    <footer className="mt-24 border-t border-border-subtle bg-surface-subtle/40">
+      <div className="editorial-container py-12 sm:py-16">
+        <div className="grid gap-10 md:grid-cols-12">
+          {/* Editorial Colophon */}
+          <div className="md:col-span-6">
+            <Link
+              href="/"
+              className="inline-flex items-baseline gap-1.5 font-serif text-lg font-semibold tracking-[-0.02em] text-ink-primary transition-colors hover:text-accent"
+            >
+              <span>{siteConfig.name}</span>
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full bg-accent"
+                aria-hidden="true"
+              />
+            </Link>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-secondary">
+              {siteConfig.description}
+            </p>
+            <p className="mt-6 font-mono text-xs text-ink-muted tabular-nums">
+              © {year} {siteConfig.name}. Built with Next.js &amp; editorial craft.
             </p>
           </div>
-          <div>
-            <h4 className="font-bold mb-4">Links</h4>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
-              <li>
-                <Link href="/" className="hover:text-gray-900 dark:hover:text-gray-100">
-                  Home
-                </Link>
-              </li>
-              <li>
-                <Link href="/posts" className="hover:text-gray-900 dark:hover:text-gray-100">
-                  Posts
-                </Link>
-              </li>
+
+          {/* Publication Index */}
+          <div className="md:col-span-3">
+            <h2 className="editorial-eyebrow mb-4">Index</h2>
+            <ul className="space-y-2.5 text-sm">
+              {INDEX_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    className="text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
             </ul>
           </div>
-          <div>
-            <h4 className="font-bold mb-4">Connect</h4>
-            <ul className="space-y-2 text-sm text-gray-600 dark:text-gray-300">
+
+          {/* Syndication & Code */}
+          <div className="md:col-span-3">
+            <h2 className="editorial-eyebrow mb-4">Channels</h2>
+            <ul className="space-y-2.5 text-sm">
               <li>
                 <a
-                  href="https://github.com/coyaSONG"
+                  href={siteConfig.links.github}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-gray-900 dark:hover:text-gray-100"
+                  className="group inline-flex items-center gap-1 text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
                 >
-                  GitHub
+                  <span>GitHub</span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 text-ink-muted transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink-primary"
+                    aria-hidden="true"
+                  />
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/feed.xml"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-1 text-ink-secondary transition-colors duration-150 hover:text-ink-primary"
+                >
+                  <span>RSS Feed</span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 text-ink-muted transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink-primary"
+                    aria-hidden="true"
+                  />
                 </a>
               </li>
             </ul>
-          </div>
-          <div>
-            <h4 className="font-bold mb-4">Newsletter</h4>
-            <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
-              최신 글과 튜토리얼을 이메일로 받아보세요.
-            </p>
-            <input
-              type="email"
-              placeholder="이메일을 입력하세요"
-              className="w-full px-4 py-2 rounded-lg border dark:border-gray-800 border-gray-200 bg-transparent transition-all duration-300 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-            />
           </div>
         </div>
       </div>

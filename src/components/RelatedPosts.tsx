@@ -1,8 +1,7 @@
 import Link from 'next/link'
-import { Post } from '@/types/post'
 import { format, parseISO } from 'date-fns'
-import { ko } from 'date-fns/locale'
 import { ArrowRight } from 'lucide-react'
+import type { Post } from '@/types/post'
 
 interface RelatedPostsProps {
   posts: Post[]
@@ -14,41 +13,85 @@ export default function RelatedPosts({ posts }: RelatedPostsProps) {
   }
 
   return (
-    <section className="mt-16 pt-8 border-t border-gray-200 dark:border-gray-700">
-      <h2 className="text-2xl font-bold mb-6 text-gray-900 dark:text-white">
-        관련 포스트
-      </h2>
-      <div className="grid gap-6 md:grid-cols-3">
-        {posts.map((post) => (
-          <Link
-            key={post._id}
-            href={post.url}
-            className="group p-4 rounded-lg border border-gray-200 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-400 transition-colors"
+    <section
+      aria-labelledby="related-posts-heading"
+      className="not-prose mt-16 border-t border-border-subtle pt-10"
+    >
+      <div className="mb-6 flex items-end justify-between gap-4">
+        <div>
+          <p className="editorial-eyebrow mb-1.5">Continue Reading</p>
+          <h2
+            id="related-posts-heading"
+            className="text-xl font-semibold tracking-[-0.02em] text-ink-primary"
           >
-            <div className="flex flex-col h-full">
-              {post.category && (
-                <span className="text-xs font-medium text-blue-700 dark:text-blue-300 mb-2">
-                  {post.category}
-                </span>
-              )}
-              <h3 className="text-lg font-semibold mb-2 text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2">
-                {post.title}
-              </h3>
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-3 line-clamp-2 flex-grow">
-                {post.description}
-              </p>
-              <div className="flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
-                <time dateTime={post.date}>
-                  {format(parseISO(post.date), 'PPP', { locale: ko })}
-                </time>
+            이어서 읽기
+          </h2>
+        </div>
+        <Link
+          href="/posts"
+          className="font-mono text-xs text-ink-muted transition-colors hover:text-accent"
+        >
+          전체 글 →
+        </Link>
+      </div>
+
+      <div className="divide-y divide-border-subtle border-t border-border-subtle">
+        {posts.map((post) => {
+          const formattedDate = format(parseISO(post.date), 'yyyy.MM.dd')
+          const formatLabel =
+            post.format === 'deep-dive'
+              ? '심층 분석'
+              : post.format === 'brief'
+                ? '브리핑'
+                : null
+
+          return (
+            <Link
+              key={post._id}
+              href={post.url}
+              className="group -mx-3 flex flex-col gap-2 rounded-md px-3 py-5 no-underline transition-colors duration-150 hover:bg-surface-subtle/50 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
+            >
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-ink-muted">
+                  {post.category && (
+                    <span className="uppercase tracking-[0.08em] text-accent">
+                      {post.category}
+                    </span>
+                  )}
+                  {post.category && formatLabel && (
+                    <span aria-hidden="true">·</span>
+                  )}
+                  {formatLabel && <span>{formatLabel}</span>}
+                  {(post.category || formatLabel) && post.readingTime > 0 && (
+                    <span aria-hidden="true">·</span>
+                  )}
+                  {post.readingTime > 0 && (
+                    <span className="tabular-nums">{post.readingTime}분 읽기</span>
+                  )}
+                </div>
+
+                <h3 className="text-[1.05rem] font-semibold leading-[1.4] tracking-[-0.015em] text-ink-primary transition-colors group-hover:text-accent">
+                  {post.title}
+                </h3>
+
+                {post.description && (
+                  <p className="line-clamp-2 text-sm leading-relaxed text-ink-secondary">
+                    {post.description}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 pt-1 font-mono text-xs text-ink-muted tabular-nums sm:pt-0">
+                <time dateTime={post.date}>{formattedDate}</time>
                 <ArrowRight
-                  size={16}
-                  className="group-hover:translate-x-1 transition-transform"
+                  className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
                 />
               </div>
-            </div>
-          </Link>
-        ))}
+            </Link>
+          )
+        })}
       </div>
     </section>
   )

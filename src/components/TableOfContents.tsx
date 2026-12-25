@@ -1,210 +1,269 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { TocItem } from '@/utils/toc'
-import { BookOpen, X } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, List } from 'lucide-react'
+import type { TocItem } from '@/utils/toc'
+import { useScrollProgress } from '@/hooks/useScrollProgress'
 
 interface TableOfContentsProps {
   items: TocItem[]
+  variant?: 'sidebar' | 'inline'
 }
 
-export default function TableOfContents({ items }: TableOfContentsProps) {
+const HEADER_SCROLL_OFFSET = 96
+const ACTIVE_HEADING_THRESHOLD = 120
+
+export default function TableOfContents({
+  items,
+  variant = 'sidebar',
+}: TableOfContentsProps) {
   const [activeId, setActiveId] = useState<string>('')
-  const [isMobileOpen, setIsMobileOpen] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(false)
+  const progress = useScrollProgress()
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            setActiveId(entry.target.id)
+    if (items.length === 0) return
+
+    let ticking = false
+
+    const computeActiveHeading = () => {
+      const elements = items
+        .map((item) => ({
+          id: item.id,
+          el: document.getElementById(item.id),
+        }))
+        .filter(
+          (entry): entry is { id: string; el: HTMLElement } => entry.el !== null
+        )
+
+      if (elements.length === 0) {
+        ticking = false
+        return
+      }
+
+      const nearBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 48
+
+      let nextId = elements[0].id
+      if (nearBottom) {
+        nextId = elements[elements.length - 1].id
+      } else {
+        for (const entry of elements) {
+          if (entry.el.getBoundingClientRect().top <= ACTIVE_HEADING_THRESHOLD) {
+            nextId = entry.id
+          } else {
+            break
           }
-        })
-      },
-      {
-        rootMargin: '-80px 0px -80% 0px',
+        }
       }
-    )
 
-    // 모든 헤딩 요소 관찰
-    items.forEach(({ id }) => {
-      const element = document.getElementById(id)
-      if (element) {
-        observer.observe(element)
-      }
-    })
+      setActiveId((prev) => (prev === nextId ? prev : nextId))
+      ticking = false
+    }
 
-    return () => observer.disconnect()
-  }, [items])
-
-  // ESC 키로 모바일 패널 닫기
-  useEffect(() => {
-    if (!isMobileOpen) return
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setIsMobileOpen(false)
+    const scheduleUpdate = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(computeActiveHeading)
+        ticking = true
       }
     }
 
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isMobileOpen])
+    const initialFrame = window.requestAnimationFrame(computeActiveHeading)
+    window.addEventListener('scroll', scheduleUpdate, { passive: true })
+    window.addEventListener('resize', scheduleUpdate, { passive: true })
 
-  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
+    return () => {
+      window.cancelAnimationFrame(initialFrame)
+      window.removeEventListener('scroll', scheduleUpdate)
+      window.removeEventListener('resize', scheduleUpdate)
+    }
+  }, [items])
+
+  const resolvedActiveId = activeId || items[0]?.id || ''
+
+  const { activeParentId, parentByItemIndex } = useMemo(() => {
+    const parents: string[] = []
+    let currentH2 = ''
+
+    items.forEach((item) => {
+      if (item.level === 2) {
+        currentH2 = item.id
+      }
+      parents.push(currentH2 || item.id)
+    })
+
+    const activeIdx = items.findIndex((item) => item.id === resolvedActiveId)
+    const activeParent =
+      activeIdx >= 0 ? parents[activeIdx] : items[0]?.id || ''
+
+    return {
+      activeParentId: activeParent,
+      parentByItemIndex: parents,
+    }
+  }, [items, resolvedActiveId])
+
+  const collapseSubheadings = items.length > 12
+
+  const handleClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    id: string,
+    closeAfter = false
+  ) => {
     e.preventDefault()
     const element = document.getElementById(id)
     if (element) {
-      const offset = 80 // 헤더 높이만큼 오프셋
-      const elementPosition = element.getBoundingClientRect().top
-      const offsetPosition = elementPosition + window.pageYOffset - offset
+      const targetTop =
+        element.getBoundingClientRect().top +
+        window.scrollY -
+        HEADER_SCROLL_OFFSET
 
       window.scrollTo({
-        top: offsetPosition,
+        top: Math.max(0, targetTop),
         behavior: 'smooth',
       })
+      window.history.replaceState(null, '', `#${id}`)
+      setActiveId(id)
+    }
+
+    if (closeAfter) {
+      setIsExpanded(false)
     }
   }
-
-  const handleMobileClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
-    handleClick(e, id)
-    setIsMobileOpen(false)
-  }
-
-  // Calculate the currently active H2 section
-  const activeParentId = items.reduce((acc, item, index) => {
-    if (item.level === 2) {
-      return item.id === activeId ? item.id : acc
-    }
-    // If it's an H3 and active, its parent H2 is the active parent
-    if (item.level === 3 && item.id === activeId) {
-      // Find the parent H2 by looking backwards
-      for (let i = index; i >= 0; i--) {
-        if (items[i].level === 2) return items[i].id
-      }
-    }
-    return acc
-  }, '') || items[0]?.id // Default to first item if nothing active
 
   if (items.length === 0) {
     return null
   }
 
-  return (
-    <>
-      {/* Desktop ToC */}
-      <nav className="hidden xl:block fixed top-32 right-[max(2rem,calc(50%-45rem))] w-64 max-h-[calc(100vh-8rem)] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent">
-        <div className="py-4">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-4 pl-3">목차</h2>
-          <ul className="space-y-2 text-sm">
-            {items.map((item, index) => {
-                const parentId = item.level === 2
-                  ? item.id
-                  : items.slice(0, index + 1).reverse().find(candidate => candidate.level === 2)?.id
-                const isVisible = item.level === 2 || (item.level === 3 && parentId === activeParentId)
+  const clampedProgress = Math.min(100, Math.max(0, Math.round(progress)))
 
-                if (!isVisible) return null
+  if (variant === 'inline') {
+    return (
+      <nav
+        aria-label="글 목차"
+        className="not-prose rounded-lg border border-border-subtle bg-surface-elevated/80 shadow-hairline"
+      >
+        <button
+          type="button"
+          onClick={() => setIsExpanded((prev) => !prev)}
+          aria-expanded={isExpanded}
+          aria-controls="mobile-toc-list"
+          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-subtle/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset rounded-lg"
+        >
+          <span className="flex items-center gap-2">
+            <List
+              className="h-3.5 w-3.5 text-ink-muted"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span className="editorial-eyebrow text-ink-secondary">
+              On This Page
+            </span>
+            <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+              ({items.length})
+            </span>
+          </span>
+          <ChevronDown
+            className={`h-4 w-4 text-ink-muted transition-transform duration-200 ${
+              isExpanded ? 'rotate-180' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
 
+        {isExpanded && (
+          <div
+            id="mobile-toc-list"
+            className="border-t border-border-subtle px-4 py-3"
+          >
+            <ol className="space-y-1 border-l border-border-subtle">
+              {items.map((item) => {
+                const isActive = resolvedActiveId === item.id
                 return (
-                  <li
-                    key={item.id}
-                    style={{
-                      paddingLeft: `${(item.level - 2) * 12}px`,
-                    }}
-                    className="animate-fade-in-down"
-                  >
+                  <li key={`${item.id}-${item.level}`}>
                     <a
                       href={`#${item.id}`}
-                      onClick={(e) => handleClick(e, item.id)}
-                      className={`block py-1 border-l-2 pl-3 transition-colors ${activeId === item.id
-                          ? 'border-blue-500 text-blue-700 dark:text-blue-300 font-medium'
-                          : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600'
-                        }`}
+                      onClick={(e) => handleClick(e, item.id, true)}
+                      aria-current={isActive ? 'location' : undefined}
+                      className={`-ml-px block border-l-2 py-1.5 text-[13px] leading-snug transition-colors ${
+                        item.level === 3 ? 'pl-6' : 'pl-3.5'
+                      } ${
+                        isActive
+                          ? 'border-accent font-medium text-ink-primary'
+                          : 'border-transparent text-ink-muted hover:border-border-strong hover:text-ink-primary'
+                      }`}
                     >
                       {item.text}
                     </a>
                   </li>
                 )
               })}
-          </ul>
-        </div>
-      </nav>
-
-      {/* Mobile FAB */}
-      <button
-        onClick={() => setIsMobileOpen(true)}
-        className="xl:hidden fixed bottom-6 right-6 z-40 bg-brand-primary text-white rounded-full shadow-lg px-4 py-3 flex items-center gap-2 hover:bg-brand-primary-dark transition-colors"
-        aria-label="목차 열기"
-        aria-expanded={isMobileOpen}
-      >
-        <BookOpen size={20} />
-        <span className="text-sm font-medium">목차</span>
-      </button>
-
-      {/* Mobile Slide-up Panel */}
-      {isMobileOpen && (
-        <>
-          {/* Backdrop */}
-          <div
-            className="xl:hidden fixed inset-0 z-40 bg-black/40"
-            onClick={() => setIsMobileOpen(false)}
-            aria-hidden="true"
-          />
-
-          {/* Panel */}
-          <div
-            className="xl:hidden fixed bottom-0 left-0 right-0 z-50 bg-white dark:bg-gray-900 rounded-t-2xl max-h-[70vh] overflow-y-auto shadow-xl"
-            role="dialog"
-            aria-modal="true"
-            aria-label="목차"
-          >
-            <div className="sticky top-0 bg-white dark:bg-gray-900 px-6 pt-4 pb-2 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-gray-900 dark:text-white">목차</h2>
-              <button
-                onClick={() => setIsMobileOpen(false)}
-                className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                aria-label="목차 닫기"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <ul className="px-6 py-4 space-y-2 text-sm">
-              {(() => {
-                let currentParentId = ''
-                return items.map((item) => {
-                  if (item.level === 2) {
-                    currentParentId = item.id
-                  }
-
-                  const isVisible = item.level === 2 || (item.level === 3 && currentParentId === activeParentId)
-
-                  if (!isVisible) return null
-
-                  return (
-                    <li
-                      key={item.id}
-                      style={{
-                        paddingLeft: `${(item.level - 2) * 12}px`,
-                      }}
-                    >
-                      <a
-                        href={`#${item.id}`}
-                        onClick={(e) => handleMobileClick(e, item.id)}
-                        className={`block py-2 border-l-2 pl-3 transition-colors ${activeId === item.id
-                            ? 'border-blue-500 text-blue-700 dark:text-blue-300 font-medium'
-                            : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300 dark:hover:border-gray-600'
-                          }`}
-                      >
-                        {item.text}
-                      </a>
-                    </li>
-                  )
-                })
-              })()}
-            </ul>
+            </ol>
           </div>
-        </>
-      )}
-    </>
+        )}
+      </nav>
+    )
+  }
+
+  return (
+    <nav
+      aria-label="글 목차"
+      className="not-prose max-h-[calc(100vh-7.5rem)] overflow-y-auto pr-1 scrollbar-thin"
+    >
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <p className="editorial-eyebrow">On This Page</p>
+        <span
+          className="font-mono text-[11px] text-ink-muted tabular-nums"
+          aria-hidden="true"
+        >
+          {clampedProgress}%
+        </span>
+      </div>
+
+      <div className="relative">
+        {/* Continuous vertical hairline track + scroll progress fill */}
+        <div
+          className="pointer-events-none absolute top-0 bottom-0 left-0 w-px bg-border-subtle"
+          aria-hidden="true"
+        >
+          <div
+            className="h-full w-full origin-top bg-accent/60 transition-transform duration-150 ease-out"
+            style={{ transform: `scaleY(${clampedProgress / 100})` }}
+          />
+        </div>
+
+        <ol className="space-y-0.5">
+          {items.map((item, index) => {
+            const isVisible =
+              !collapseSubheadings ||
+              item.level === 2 ||
+              (item.level === 3 && parentByItemIndex[index] === activeParentId)
+
+            if (!isVisible) return null
+
+            const isActive = resolvedActiveId === item.id
+
+            return (
+              <li key={`${item.id}-${index}`}>
+                <a
+                  href={`#${item.id}`}
+                  onClick={(e) => handleClick(e, item.id)}
+                  aria-current={isActive ? 'location' : undefined}
+                  className={`relative block border-l-2 py-1.5 text-[13px] leading-[1.45] transition-colors duration-150 focus-visible:outline-none focus-visible:text-ink-primary ${
+                    item.level === 3 ? 'pl-6 text-[12.5px]' : 'pl-3.5'
+                  } ${
+                    isActive
+                      ? 'border-accent font-medium text-ink-primary'
+                      : 'border-transparent text-ink-muted hover:border-border-strong hover:text-ink-primary'
+                  }`}
+                >
+                  {item.text}
+                </a>
+              </li>
+            )
+          })}
+        </ol>
+      </div>
+    </nav>
   )
 }

@@ -11,12 +11,12 @@ export default function ThemeToggle() {
     <Button
       onClick={toggleTheme}
       variant="ghost"
-      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-      className="p-2 flex items-center justify-center"
+      size="icon"
+      aria-label={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+      title={theme === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환'}
+      className="text-ink-secondary hover:text-ink-primary"
     >
-      <span className="inline-flex items-center justify-center">
-        <AnimatedToggle isDark={theme === 'dark'} />
-      </span>
+      <AnimatedToggle isDark={theme === 'dark'} />
     </Button>
   )
-} 
+}
