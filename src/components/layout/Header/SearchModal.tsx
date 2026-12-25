@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
-import { X, Search, Loader2 } from 'lucide-react'
-import { Button } from '@/components/common/Button'
+import { useRouter } from 'next/navigation'
+import { X, Search, Loader2, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { useDebounce } from '@/hooks/useDebounce'
 import { searchIndexItems } from '@/utils/search'
@@ -14,33 +14,29 @@ interface SearchModalProps {
 }
 
 const MODAL_TITLE_ID = 'search-modal-title'
-type IndexStatus = 'idle' | 'loading' | 'loaded' | 'error'
+type IndexStatus = 'idle' | 'loaded' | 'error'
 
 export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
+  const router = useRouter()
   const modalRef = useRef<HTMLDivElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
-  const closeButtonRef = useRef<HTMLButtonElement>(null)
-  const firstResultRef = useRef<HTMLAnchorElement>(null)
+  const resultRefs = useRef<Array<HTMLAnchorElement | null>>([])
 
   const [searchQuery, setSearchQuery] = useState('')
   const [indexItems, setIndexItems] = useState<SearchIndexItem[]>([])
   const [indexStatus, setIndexStatus] = useState<IndexStatus>('idle')
   const [error, setError] = useState<string | null>(null)
+  const [activeIndex, setActiveIndex] = useState(0)
 
-  const debouncedQuery = useDebounce(searchQuery, 300)
-  const isIndexLoading = indexStatus === 'loading'
+  const debouncedQuery = useDebounce(searchQuery, 200)
+  const isIndexLoading = isOpen && indexStatus === 'idle' && indexItems.length === 0
 
-  // Fetch search index (trimmed fields only) once when modal opens
   useEffect(() => {
-    if (!isOpen) return
-    if (indexItems.length > 0) return // Already loaded
+    if (!isOpen || indexStatus !== 'idle' || indexItems.length > 0) return
 
     let cancelled = false
 
     const loadIndex = async () => {
-      setIndexStatus('loading')
-      setError(null)
-
       try {
         const response = await fetch('/api/search/index')
         if (!response.ok) {
@@ -68,36 +64,37 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
     return () => {
       cancelled = true
     }
-  }, [isOpen]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, indexStatus, indexItems.length])
 
   const handleClose = useCallback(() => {
     setSearchQuery('')
+    setActiveIndex(0)
     onClose()
   }, [onClose])
 
-  // Focus management when modal opens
   useEffect(() => {
-    if (isOpen) {
-      const previouslyFocused = document.activeElement as HTMLElement
+    if (!isOpen) return
 
-      searchInputRef.current?.focus()
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    searchInputRef.current?.focus()
+    document.body.style.overflow = 'hidden'
 
-      document.body.style.overflow = 'hidden'
-
-      return () => {
-        document.body.style.overflow = ''
-        previouslyFocused?.focus()
-      }
+    return () => {
+      document.body.style.overflow = ''
+      previouslyFocused?.focus()
     }
   }, [isOpen])
 
   const searchResults = useMemo(() => {
-    if (!debouncedQuery.trim()) return []
-    if (indexItems.length === 0) return []
+    if (!debouncedQuery.trim() || indexItems.length === 0) return []
     return searchIndexItems(indexItems, debouncedQuery)
   }, [debouncedQuery, indexItems])
 
-  // Handle keyboard navigation and focus trap
+  const safeActiveIndex =
+    searchResults.length > 0
+      ? Math.min(activeIndex, searchResults.length - 1)
+      : -1
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -106,42 +103,56 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
         return
       }
 
-      // Focus trap
       if (e.key === 'Tab') {
         const focusableElements = modalRef.current?.querySelectorAll<HTMLElement>(
           'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
         )
-
         if (!focusableElements || focusableElements.length === 0) return
 
         const firstElement = focusableElements[0]
         const lastElement = focusableElements[focusableElements.length - 1]
 
         if (e.shiftKey) {
-          // Shift + Tab
           if (document.activeElement === firstElement) {
             e.preventDefault()
             lastElement.focus()
           }
-        } else {
-          // Tab
-          if (document.activeElement === lastElement) {
-            e.preventDefault()
-            firstElement.focus()
-          }
+        } else if (document.activeElement === lastElement) {
+          e.preventDefault()
+          firstElement.focus()
+        }
+        return
+      }
+
+      if (searchResults.length === 0) return
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        const nextIndex = (safeActiveIndex + 1) % searchResults.length
+        setActiveIndex(nextIndex)
+        resultRefs.current[nextIndex]?.scrollIntoView({ block: 'nearest' })
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        const prevIndex =
+          (safeActiveIndex - 1 + searchResults.length) % searchResults.length
+        setActiveIndex(prevIndex)
+        resultRefs.current[prevIndex]?.scrollIntoView({ block: 'nearest' })
+      } else if (
+        e.key === 'Enter' &&
+        document.activeElement === searchInputRef.current &&
+        safeActiveIndex >= 0
+      ) {
+        const target = searchResults[safeActiveIndex]
+        if (target) {
+          e.preventDefault()
+          handleClose()
+          router.push(`/posts/${target.slug}`)
         }
       }
-
-      // Arrow key navigation for search results
-      if (e.key === 'ArrowDown' && searchResults.length > 0) {
-        e.preventDefault()
-        firstResultRef.current?.focus()
-      }
     },
-    [handleClose, searchResults.length]
+    [handleClose, router, safeActiveIndex, searchResults]
   )
 
-  // Handle backdrop click
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent) => {
       if (e.target === e.currentTarget) {
@@ -151,14 +162,9 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
     [handleClose]
   )
 
-  // Handle result click
-  const handleResultClick = useCallback(() => {
-    handleClose()
-  }, [handleClose])
-
   const handleRetry = useCallback(() => {
-    setIndexStatus('idle')
     setError(null)
+    setIndexStatus('idle')
   }, [])
 
   if (!isOpen) return null
@@ -172,205 +178,244 @@ export default function SearchModal({ isOpen, onClose }: SearchModalProps) {
       onKeyDown={handleKeyDown}
     >
       <div
-        className="min-h-screen px-4 flex items-start justify-center pt-[10vh]"
+        className="min-h-screen px-4 flex items-start justify-center pt-[10vh] sm:pt-[12vh]"
         onClick={handleBackdropClick}
       >
         {/* Backdrop */}
         <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
+          className="fixed inset-0 bg-ink-primary/40 dark:bg-black/70 backdrop-blur-[2px] transition-opacity"
           aria-hidden="true"
         />
 
-        {/* Modal Content */}
+        {/* Command Palette Surface */}
         <div
           ref={modalRef}
-          className="relative w-full max-w-2xl p-6 bg-white dark:bg-gray-800 shadow-xl rounded-2xl animate-scale-in"
+          className="relative w-full max-w-2xl overflow-hidden rounded-xl border border-border-strong bg-surface-elevated shadow-xl animate-scale-in"
         >
-          {/* Header */}
-          <div className="flex justify-between items-center mb-4">
-            <h2
-              id={MODAL_TITLE_ID}
-              className="text-lg font-semibold text-gray-900 dark:text-white"
-            >
-              검색
-            </h2>
-            <Button
-              ref={closeButtonRef}
-              onClick={handleClose}
-              variant="ghost"
-              aria-label="검색창 닫기"
-              className="p-2"
-            >
-              <X size={20} />
-            </Button>
-          </div>
+          <h2 id={MODAL_TITLE_ID} className="sr-only">
+            포스트 검색
+          </h2>
 
-          {/* Search Input */}
-          <div className="relative mb-4">
-            <Search
-              className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"
-              size={20}
-              aria-hidden="true"
-            />
+          {/* Command Input Bar */}
+          <div className="flex items-center gap-3 border-b border-border-subtle px-4 py-3.5">
+            {isIndexLoading ? (
+              <Loader2
+                className="h-4 w-4 shrink-0 animate-spin text-accent"
+                aria-hidden="true"
+              />
+            ) : (
+              <Search
+                className="h-4 w-4 shrink-0 text-ink-muted"
+                aria-hidden="true"
+              />
+            )}
+
             <input
               ref={searchInputRef}
               type="search"
               placeholder="제목, 설명, 태그로 검색..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border rounded-xl dark:border-gray-600 dark:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-primary dark:focus:ring-brand-primary-light transition-shadow"
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setActiveIndex(0)
+              }}
+              className="w-full bg-transparent text-[15px] text-ink-primary placeholder:text-ink-muted focus:outline-none"
               aria-label="검색어 입력"
               aria-describedby="search-hint"
+              aria-activedescendant={
+                safeActiveIndex >= 0
+                  ? `search-result-${safeActiveIndex}`
+                  : undefined
+              }
             />
-            {isIndexLoading && (
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center">
-                <Loader2
-                  className="text-gray-400 animate-spin"
-                  size={20}
-                  aria-hidden="true"
-                />
-              </div>
+
+            {searchQuery.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('')
+                  setActiveIndex(0)
+                  searchInputRef.current?.focus()
+                }}
+                aria-label="검색어 지우기"
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-ink-muted transition-colors hover:bg-surface-subtle hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             )}
+
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="검색창 닫기"
+              className="editorial-kbd shrink-0 cursor-pointer transition-colors hover:bg-surface-hover hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              ESC
+            </button>
           </div>
 
-          {/* Search Hint */}
           <p id="search-hint" className="sr-only">
-            검색어를 입력하면 결과가 자동으로 표시됩니다
+            검색어를 입력하면 결과가 자동으로 표시되며 화살표 키로 이동할 수 있습니다.
           </p>
 
-          {/* Results Container */}
+          {/* Results Area */}
           <div
-            className="max-h-[60vh] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-600 scrollbar-track-transparent"
+            className="max-h-[58vh] overflow-y-auto scrollbar-thin"
             role="region"
             aria-live="polite"
             aria-busy={isIndexLoading}
           >
-            {/* Loading State */}
             {isIndexLoading && (
-              <div className="flex items-center justify-center py-12">
-                <Loader2 className="w-6 h-6 animate-spin text-brand-primary" />
-                <span className="ml-2 text-gray-500 dark:text-gray-400">
-                  검색 인덱스를 불러오는 중...
-                </span>
+              <div className="flex items-center justify-center gap-2 py-14 text-sm text-ink-muted">
+                <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+                <span>검색 인덱스를 불러오는 중...</span>
               </div>
             )}
 
-            {/* Error State */}
             {indexStatus === 'error' && error && !isIndexLoading && (
-              <div className="text-center py-8">
-                <p className="text-red-500 dark:text-red-400">{error}</p>
+              <div className="px-6 py-12 text-center">
+                <p className="text-sm text-semantic-error">{error}</p>
                 <button
+                  type="button"
                   onClick={handleRetry}
-                  className="mt-2 text-sm text-brand-primary hover:underline"
+                  className="mt-3 text-xs font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
                 >
                   다시 시도
                 </button>
               </div>
             )}
 
-            {/* Empty State */}
-            {!isIndexLoading && indexStatus !== 'error' && searchQuery.trim() === '' && (
-              <div className="text-center py-12">
-                <Search
-                  className="mx-auto mb-4 text-gray-300 dark:text-gray-600"
-                  size={48}
-                  aria-hidden="true"
-                />
-                <p className="text-gray-500 dark:text-gray-400">
-                  검색어를 입력해주세요
-                </p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                  제목, 설명, 태그로 검색할 수 있습니다
-                </p>
-              </div>
-            )}
+            {!isIndexLoading &&
+              indexStatus !== 'error' &&
+              searchQuery.trim() === '' && (
+                <div className="px-6 py-12 text-center">
+                  <p className="text-sm font-medium text-ink-secondary">
+                    검색어를 입력하세요
+                  </p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    제목, 요약, 태그 키워드로 전체 아카이브를 빠르게 찾을 수 있습니다.
+                  </p>
+                </div>
+              )}
 
-            {/* No Results */}
             {!isIndexLoading &&
               indexStatus !== 'error' &&
               searchQuery.trim() !== '' &&
               debouncedQuery === searchQuery &&
               searchResults.length === 0 && (
-                <div className="text-center py-12">
-                  <p className="text-gray-500 dark:text-gray-400">
-                    &ldquo;{searchQuery}&rdquo;에 대한 검색 결과가 없습니다
+                <div className="px-6 py-12 text-center">
+                  <p className="text-sm font-medium text-ink-secondary">
+                    &ldquo;{searchQuery}&rdquo;에 해당하는 글이 없습니다.
                   </p>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                    다른 검색어를 입력해보세요
+                  <p className="mt-1 text-xs text-ink-muted">
+                    다른 키워드나 영문 용어로 검색해 보세요.
                   </p>
                 </div>
               )}
 
-            {/* Results List */}
-            {!isIndexLoading && indexStatus !== 'error' && searchResults.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
-                  {searchResults.length}개의 결과
-                </p>
-                <ul role="listbox" aria-label="검색 결과">
-                  {searchResults.map((item, index) => (
-                    <li key={item.slug} role="option" aria-selected="false">
-                      <Link
-                        ref={index === 0 ? firstResultRef : undefined}
-                        href={`/posts/${item.slug}`}
-                        onClick={handleResultClick}
-                        className="block p-4 rounded-xl border dark:border-gray-700 border-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-primary dark:focus:ring-brand-primary-light"
-                      >
-                        <div className="flex flex-col gap-2">
-                          {/* Tags */}
-                          {item.tags.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5">
-                              {item.tags.map((tag) => (
-                                <span
-                                  key={tag}
-                                  className="px-2 py-0.5 text-xs rounded-full bg-brand-primary/10 dark:bg-brand-primary-light/20 text-brand-primary dark:text-brand-primary-light"
-                                >
-                                  {tag}
-                                </span>
-                              ))}
+            {!isIndexLoading &&
+              indexStatus !== 'error' &&
+              searchResults.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between border-b border-border-subtle bg-surface-subtle/60 px-4 py-2">
+                    <span className="editorial-eyebrow">Results</span>
+                    <span className="font-mono text-xs text-ink-muted tabular-nums">
+                      {searchResults.length}건
+                    </span>
+                  </div>
+                  <ul
+                    role="listbox"
+                    aria-label="검색 결과"
+                    className="divide-y divide-border-subtle"
+                  >
+                    {searchResults.map((item, index) => {
+                      const isActive = index === safeActiveIndex
+                      return (
+                        <li
+                          key={item.slug}
+                          id={`search-result-${index}`}
+                          role="option"
+                          aria-selected={isActive}
+                        >
+                          <Link
+                            ref={(el) => {
+                              resultRefs.current[index] = el
+                            }}
+                            href={`/posts/${item.slug}`}
+                            onClick={handleClose}
+                            onMouseEnter={() => setActiveIndex(index)}
+                            className={`group flex items-start justify-between gap-4 px-4 py-3.5 transition-colors focus:outline-none ${
+                              isActive
+                                ? 'bg-surface-subtle'
+                                : 'hover:bg-surface-subtle/60'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <h3
+                                className={`truncate text-sm font-semibold tracking-[-0.01em] transition-colors ${
+                                  isActive
+                                    ? 'text-accent'
+                                    : 'text-ink-primary group-hover:text-accent'
+                                }`}
+                              >
+                                {item.title}
+                              </h3>
+                              {item.description && (
+                                <p className="mt-0.5 line-clamp-1 text-xs text-ink-secondary">
+                                  {item.description}
+                                </p>
+                              )}
+                              {item.tags.length > 0 && (
+                                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                  {item.tags.slice(0, 2).map((tag) => (
+                                    <span key={tag} className="editorial-tag">
+                                      {tag}
+                                    </span>
+                                  ))}
+                                  {item.tags.length > 2 && (
+                                    <span className="font-mono text-[11px] text-ink-muted tabular-nums">
+                                      +{item.tags.length - 2}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                          )}
 
-                          {/* Title */}
-                          <h3 className="font-semibold text-gray-900 dark:text-gray-100 group-hover:text-brand-primary transition-colors">
-                            {item.title}
-                          </h3>
-
-                          {/* Description */}
-                          <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">
-                            {item.description}
-                          </p>
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                            <ArrowRight
+                              className={`mt-0.5 h-4 w-4 shrink-0 transition-all duration-150 ${
+                                isActive
+                                  ? 'translate-x-0.5 text-accent opacity-100'
+                                  : 'text-ink-muted opacity-40 group-hover:translate-x-0.5 group-hover:opacity-100'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
           </div>
 
-          {/* Keyboard Shortcuts Hint */}
-          <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
-            <div className="flex items-center justify-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-              <span>
-                <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">
-                  ESC
-                </kbd>{' '}
-                닫기
+          {/* Keyboard Shortcuts Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle bg-surface-subtle/40 px-4 py-2.5 text-[11px] text-ink-muted">
+            <div className="flex items-center gap-3">
+              <span className="inline-flex items-center gap-1">
+                <kbd className="editorial-kbd">↑</kbd>
+                <kbd className="editorial-kbd">↓</kbd>
+                <span>이동</span>
               </span>
-              <span>
-                <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">
-                  ↓
-                </kbd>{' '}
-                결과 이동
+              <span className="inline-flex items-center gap-1">
+                <kbd className="editorial-kbd">Enter</kbd>
+                <span>열기</span>
               </span>
-              <span>
-                <kbd className="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">
-                  Enter
-                </kbd>{' '}
-                선택
+              <span className="inline-flex items-center gap-1">
+                <kbd className="editorial-kbd">ESC</kbd>
+                <span>닫기</span>
               </span>
             </div>
+            <span className="hidden font-mono sm:inline">⌘K</span>
           </div>
         </div>
       </div>

@@ -1,25 +1,15 @@
 'use client'
 
-import { useState, useEffect, CSSProperties } from 'react'
+import { useId, CSSProperties } from 'react'
 
 interface AnimatedToggleProps {
   isDark: boolean
 }
 
 export default function AnimatedToggle({ isDark }: AnimatedToggleProps) {
-  const [isHovered, setIsHovered] = useState(false)
-
-  // Boop reset effect
-  useEffect(() => {
-    if (!isHovered) return
-    const timeoutId = window.setTimeout(() => {
-      setIsHovered(false)
-    }, 150)
-    return () => window.clearTimeout(timeoutId)
-  }, [isHovered])
+  const maskId = useId()
 
   const themeRotation = isDark ? 40 : 90
-  const boopRotation = isHovered ? 15 : 0
   const centerR = isDark ? 9 : 5
   const maskCx = isDark ? 12 : 30
   const maskCy = isDark ? 4 : 0
@@ -29,29 +19,29 @@ export default function AnimatedToggle({ isDark }: AnimatedToggleProps) {
     display: 'inline-block',
     verticalAlign: 'middle',
     transformOrigin: 'center center',
-    transform: `rotate(${themeRotation + boopRotation}deg)`,
-    transition: 'transform 600ms var(--spring-gentle)',
+    transform: `rotate(${themeRotation}deg)`,
+    transition: 'transform 500ms var(--spring-gentle)',
   }
 
-  const circleTransition = 'cx 600ms var(--spring-gentle), cy 600ms var(--spring-gentle), r 600ms var(--spring-gentle)'
-  const opacityTransition = 'opacity 300ms ease'
+  const circleTransition =
+    'cx 500ms var(--spring-gentle), cy 500ms var(--spring-gentle), r 500ms var(--spring-gentle)'
+  const opacityTransition = 'opacity 250ms ease'
 
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      width="20"
-      height="20"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
-      strokeWidth="2"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       stroke="currentColor"
-      onMouseEnter={() => setIsHovered(true)}
+      aria-hidden="true"
       style={svgStyle}
     >
-      {/* Mask for creating the moon crescent */}
-      <mask id="moon-mask">
+      <mask id={maskId}>
         <rect x="0" y="0" width="100%" height="100%" fill="white" />
         <circle
           r="9"
@@ -62,18 +52,20 @@ export default function AnimatedToggle({ isDark }: AnimatedToggleProps) {
         />
       </mask>
 
-      {/* Center circle (sun or moon) */}
       <circle
         cx="12"
         cy="12"
         fill="currentColor"
-        mask="url(#moon-mask)"
+        mask={`url(#${maskId})`}
         r={centerR}
         style={{ transition: circleTransition }}
       />
 
-      {/* Sun rays */}
-      <g stroke="currentColor" opacity={sunOpacity} style={{ transition: opacityTransition }}>
+      <g
+        stroke="currentColor"
+        opacity={sunOpacity}
+        style={{ transition: opacityTransition }}
+      >
         <line x1="12" y1="1" x2="12" y2="3" />
         <line x1="12" y1="21" x2="12" y2="23" />
         <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />

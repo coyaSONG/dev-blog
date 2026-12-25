@@ -1,36 +1,41 @@
-import Link from 'next/link';
+import Link from 'next/link'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 
 export default function NotFound() {
   return (
-    <div className="min-h-[60vh] flex items-center justify-center px-4">
-      <div className="text-center max-w-2xl">
-        <div className="mb-8">
-          <h1 className="text-[150px] font-bold leading-none mb-4 bg-gradient-to-r from-gray-400 to-gray-600 dark:from-gray-500 dark:to-gray-300 bg-clip-text text-transparent">
-            404
-          </h1>
-          <p className="text-3xl font-bold mb-3 text-black dark:text-white">
-            페이지를 찾을 수 없습니다
-          </p>
-          <p className="text-lg text-gray-600 dark:text-gray-400">
-            요청하신 페이지가 존재하지 않거나 이동되었습니다.
-          </p>
-        </div>
+    <section className="editorial-container-narrow flex min-h-[68vh] items-center py-20">
+      <div className="w-full border-y border-border-subtle py-12 sm:py-16">
+        <p className="editorial-eyebrow mb-4 text-accent">Error 404</p>
+        <p
+          aria-hidden="true"
+          className="font-serif text-7xl sm:text-8xl font-normal leading-none tracking-[-0.04em] text-ink-primary tabular-nums"
+        >
+          404
+        </p>
+        <h1 className="mt-6 text-2xl/[1.3] sm:text-3xl/[1.28] font-bold tracking-[-0.025em] text-ink-primary">
+          페이지를 찾을 수 없습니다
+        </h1>
+        <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-ink-secondary">
+          요청하신 페이지가 존재하지 않거나 주소가 변경되었습니다. 홈으로 돌아가거나 전체 아카이브에서 글을 찾아보실 수 있습니다.
+        </p>
 
-        <div className="flex gap-4 justify-center">
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link
             href="/"
-            className="px-6 py-3 bg-black dark:bg-white text-white dark:text-black rounded-lg font-medium hover:opacity-80 transition-opacity"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-ink-primary px-5 text-sm font-medium text-ink-inverted transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
           >
-            홈으로 돌아가기
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            <span>홈으로 돌아가기</span>
           </Link>
           <Link
             href="/posts"
-            className="px-6 py-3 border-2 border-black dark:border-white rounded-lg font-medium hover:bg-black hover:text-white dark:hover:bg-white dark:hover:text-black transition-colors"
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-border-strong bg-transparent px-5 text-sm font-medium text-ink-primary transition-colors duration-150 hover:bg-surface-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-base"
           >
-            글 목록 보기
+            <span>글 목록 보기</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       </div>
-    </div>
-  );
+    </section>
+  )
 }
