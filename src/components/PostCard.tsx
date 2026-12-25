@@ -51,7 +51,7 @@ export function PostCard({
     return (
       <article className="group border-b border-border-subtle transition-colors duration-150 hover:bg-surface-subtle/60">
         <Link
-          href={post.url}
+          href={`/posts/${encodeURIComponent(post.slug)}`}
           className="grid grid-cols-1 gap-y-1.5 gap-x-6 rounded-sm px-2 py-4 -mx-2 sm:grid-cols-[104px_minmax(0,1fr)_auto] sm:items-baseline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {/* Date */}
@@ -126,7 +126,7 @@ export function PostCard({
     return (
       <article className="group editorial-surface-interactive overflow-hidden">
         <Link
-          href={post.url}
+          href={`/posts/${encodeURIComponent(post.slug)}`}
           className="flex h-full flex-col justify-between p-6 sm:p-9 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
         >
           <div>
@@ -211,7 +211,7 @@ export function PostCard({
   return (
     <article className="group editorial-surface-interactive flex h-full flex-col overflow-hidden">
       <Link
-        href={post.url}
+        href={`/posts/${encodeURIComponent(post.slug)}`}
         className="flex h-full flex-col p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
       >
         {/* Top Metadata */}

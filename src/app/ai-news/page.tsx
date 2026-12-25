@@ -221,8 +221,8 @@ export default async function AiNewsPage({ searchParams }: AiNewsPageProps) {
           <div className="grid gap-4 md:grid-cols-2">
             {deepDives.slice(0, 4).map((post) => (
               <Link
-                key={post._id}
-                href={post.url}
+                key={encodeURIComponent(post.slug)}
+                href={`/posts/${encodeURIComponent(post.slug)}`}
                 className="group editorial-surface-interactive flex flex-col justify-between border-l-2 border-l-accent p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
               >
                 <div>
@@ -297,7 +297,7 @@ export default async function AiNewsPage({ searchParams }: AiNewsPageProps) {
                   return (
                     <li key={post._id}>
                       <Link
-                        href={post.url}
+                        href={`/posts/${encodeURIComponent(post.slug)}`}
                         className={`group grid grid-cols-1 gap-y-1.5 gap-x-5 py-4 px-3 -mx-3 rounded-sm transition-colors duration-150 sm:grid-cols-[64px_minmax(0,1fr)_auto] sm:items-baseline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           isDeepDive
                             ? 'bg-surface-subtle/65 hover:bg-surface-subtle border-l-2 border-accent pl-3.5 sm:pl-3.5'

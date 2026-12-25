@@ -47,8 +47,8 @@ export default function RelatedPosts({ posts }: RelatedPostsProps) {
 
           return (
             <Link
-              key={post._id}
-              href={post.url}
+              key={encodeURIComponent(post.slug)}
+              href={`/posts/${encodeURIComponent(post.slug)}`}
               className="group -mx-3 flex flex-col gap-2 rounded-md px-3 py-5 no-underline transition-colors duration-150 hover:bg-surface-subtle/50 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6"
             >
               <div className="min-w-0 flex-1 space-y-1.5">

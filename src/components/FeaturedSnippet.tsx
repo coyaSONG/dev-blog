@@ -89,7 +89,7 @@ export default function FeaturedSnippet({
 
           <h2 className="text-2xl sm:text-[1.75rem] font-bold leading-[1.3] tracking-[-0.025em] text-ink-primary">
             <Link
-              href={featured.url}
+              href={`/posts/${encodeURIComponent(featured.slug)}`}
               className="transition-colors hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-sm"
             >
               {featured.title}
@@ -113,7 +113,7 @@ export default function FeaturedSnippet({
 
         <div className="mt-7 flex flex-wrap items-center gap-3 border-t border-border-subtle pt-5">
           <Link
-            href={featured.url}
+            href={`/posts/${encodeURIComponent(featured.slug)}`}
             className="inline-flex h-9 items-center gap-2 rounded-md bg-ink-primary px-4 text-sm font-medium text-ink-inverted transition-opacity duration-150 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-elevated"
           >
             <span>글 읽기</span>
